@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Local data and generated artifacts
+data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Licensed source documents are not redistributed through this repo
+corpus/raw/
+corpus/local_protocols/*
+!corpus/local_protocols/.gitkeep
+!corpus/local_protocols/templates/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,133 @@
+# Corpus source registry — seed v0.1
+#
+# STATUS: draft. Every entry must be verified by the clinical curator and by
+# legal/compliance (license + permitted_use) before its status can move to
+# `approved`. `checksum` is filled by the ingestion CLI after the file is
+# fetched; `TBD` means "not fetched yet", not "verified".
+#
+# Schema: docs/corpus-spec.md §3. Fields `id`, `organization`, `title`,
+# `doc_type`, `year`, `tier`, `license`, `permitted_use`, `status` are required.
+
+- id: aha-2016-rehab
+  organization: AHA/ASA
+  title: Guidelines for Adult Stroke Rehabilitation and Recovery
+  doc_type: guideline
+  year: 2016
+  doi_or_url: https://doi.org/10.1161/STR.0000000000000098
+  license: "AHA — free access; verify reuse terms"
+  permitted_use: internal_reference
+  tier: T1
+  topics: [gait, ue_motor, adl, spasticity, outcome_measures]
+  phases: [acute, early_subacute, late_subacute, chronic]
+  supersedes: null
+  file: raw/aha-2016-rehab.pdf
+  checksum: TBD
+  status: draft
+  notes: "Primary recommendation source; COR/LOE extraction required for §4–§6."
+
+- id: nice-ng236
+  organization: NICE
+  title: Stroke rehabilitation for adults (NG236)
+  doc_type: guideline
+  year: 2023
+  doi_or_url: https://www.nice.org.uk/guidance/ng236
+  license: "NICE — free access under NICE terms; verify reuse"
+  permitted_use: internal_reference
+  tier: T1
+  topics: [gait, ue_motor, adl, spasticity, outcome_measures, discharge_planning]
+  phases: [acute, early_subacute, late_subacute, chronic]
+  supersedes: null
+  file: raw/nice-ng236.pdf
+  checksum: TBD
+  status: draft
+  notes: "GRADE-style recommendations; store certainty + strength."
+
+- id: csbpr-rehab
+  organization: Canadian Stroke Best Practices
+  title: Stroke rehabilitation module
+  doc_type: guideline
+  year: TBD
+  doi_or_url: https://www.strokebestpractices.ca/
+  license: "Verify current terms"
+  permitted_use: internal_reference
+  tier: T1
+  topics: [gait, ue_motor, adl, community_ambulation]
+  phases: [acute, early_subacute, late_subacute, chronic]
+  supersedes: null
+  file: raw/csbpr-rehab.pdf
+  checksum: TBD
+  status: draft
+  notes: "Confirm which module version is current before ingest."
+
+- id: cochrane-cimt
+  organization: Cochrane
+  title: Constraint-induced movement therapy for the upper limb after stroke
+  doc_type: systematic_review
+  year: TBD
+  doi_or_url: TBD
+  license: "Abstract open access; full text subscription — confirm"
+  permitted_use: internal_reference
+  tier: T2
+  topics: [ue_motor]
+  phases: [early_subacute, late_subacute, chronic]
+  supersedes: null
+  file: raw/cochrane-cimt.pdf
+  checksum: TBD
+  status: draft
+  notes: "If only the abstract is available, tag abstract_only and do not over-claim detail."
+
+- id: cochrane-treadmill
+  organization: Cochrane
+  title: Treadmill training and body weight support for walking after stroke
+  doc_type: systematic_review
+  year: TBD
+  doi_or_url: TBD
+  license: "Abstract open access; full text subscription — confirm"
+  permitted_use: internal_reference
+  tier: T2
+  topics: [gait]
+  phases: [early_subacute, late_subacute, chronic]
+  supersedes: null
+  file: raw/cochrane-treadmill.pdf
+  checksum: TBD
+  status: draft
+  notes: "Dose parameters differ by phase — tag carefully."
+
+- id: cochrane-fes-footdrop
+  organization: Cochrane
+  title: Functional electrical stimulation for foot drop after stroke
+  doc_type: systematic_review
+  year: TBD
+  doi_or_url: TBD
+  license: "Abstract open access; full text subscription — confirm"
+  permitted_use: internal_reference
+  tier: T2
+  topics: [gait, community_ambulation]
+  phases: [early_subacute, late_subacute, chronic]
+  supersedes: null
+  file: raw/cochrane-fes-footdrop.pdf
+  checksum: TBD
+  status: draft
+  notes: "Protocol/version check required."
+
+- id: local-mobilization-policy
+  organization: SITE
+  title: Post-stroke mobilization and precaution policy (template)
+  doc_type: local_protocol
+  year: 2026
+  doi_or_url: null
+  license: "Institution policy — not for redistribution"
+  permitted_use: internal_reference
+  tier: T4
+  topics: [mobility_transfers, gait, safety]
+  phases: [hyperacute, acute, early_subacute]
+  supersedes: null
+  file: local_protocols/mobilization-policy.pdf
+  checksum: TBD
+  status: draft
+  notes: "TEMPLATE ONLY. Each deployment supplies and owns its own version; gitignored."
+
+# Not ingested — linked out only (dataset IDs use permitted_use: restricted_no_storage)
+# - id: cochrane-fulltext-subscription
+#   permitted_use: restricted_no_storage
+#   notes: "UI links to the library record; no text stored, no embedding."
