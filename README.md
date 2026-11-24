@@ -21,6 +21,7 @@ red-flag scenarios instead of giving therapy advice.
 | [`docs/roadmap.md`](docs/roadmap.md) | Phased delivery plan with exit criteria per phase |
 | [`docs/open-questions.md`](docs/open-questions.md) | Decisions still needed from the clinical/product owner |
 | [`docs/adr/`](docs/adr/) | Point decisions with alternatives and consequences |
+| [`docs/stack-and-components.md`](docs/stack-and-components.md) | Optional walkthrough of the whole design plus the intended package for each component |
 
 ## One-paragraph summary of the design
 
