@@ -1,11 +1,13 @@
 # Architecture — Stroke PT Clinical Support RAG
 
-**Status:** Draft v0.1 — for design review
+**Status:** Draft v0.2 — Supabase backend revision (2026-11-25)
 **Scope of this document:** everything needed to start implementation and to
 argue about trade-offs concretely.
 **Companion docs:** [clinical-safety.md](clinical-safety.md) ·
 [corpus-spec.md](corpus-spec.md) · [eval-plan.md](eval-plan.md) ·
-[roadmap.md](roadmap.md) · [open-questions.md](open-questions.md)
+[roadmap.md](roadmap.md) · [open-questions.md](open-questions.md) ·
+[supabase-platform.md](supabase-platform.md) ·
+[ADR-0007](adr/0007-supabase-backend-platform.md)
 
 ---
 
@@ -29,6 +31,11 @@ hemorrhagic stroke on day 3?"). The system:
 It is deliberately *not* a chatbot with a PDF stuffed into a prompt, and it is
 deliberately *not* a diagnostic or ordering system.
 
+The **backend platform is Supabase**: Postgres 16 + `pgvector` for data and
+vectors, Auth for identity, Storage for source documents, and RLS for site
+isolation. A Python RAG engine owns the retrieval/generation pipeline and the
+ingestion worker. See [ADR-0007](adr/0007-supabase-backend-platform.md).
+
 ### Design principles
 
 | Principle | Consequence in the architecture |
@@ -39,6 +46,7 @@ deliberately *not* a diagnostic or ordering system.
 | Smallest sufficient context | Section-aware chunks + parent expansion instead of whole-document stuffing |
 | De-identified by construction | Patient context is a typed, coarse struct; identifiers are rejected at the API boundary |
 | Eval-first | Retrieval and answer gates run in CI before UI polish |
+| Managed platform | Supabase owns Postgres/pgvector, Auth, Storage, and RLS; the team owns the clinical pipeline |
 | Swap-friendly providers | LLM/embedding/reranker behind adapters so on-prem vs cloud is a config choice |
 | Auditable | Every answer stores prompt version, corpus version, retrieved IDs, model, latency |
 
@@ -97,31 +105,48 @@ flowchart LR
     CUR["Clinical curator<br/>(PT clinical lead)"]
     OPS["Ops / admin"]
 
+    subgraph SB["Supabase platform"]
+        AUTH["Auth<br/>JWT · MFA · SSO"]
+        DB[("Postgres + pgvector<br/>corpus · audit · eval")]
+        OBJ[("Storage<br/>raw PDFs · parsed artifacts")]
+        RLS["RLS policies<br/>site + role isolation"]
+    end
+
     subgraph SYS["Stroke PT RAG platform"]
         WEB["Web UI<br/>(React + TS)"]
-        API["API service<br/>(FastAPI)"]
+        API["RAG engine<br/>(FastAPI, Python)"]
         WORKER["Ingestion worker<br/>(batch / CLI)"]
-        DB[("Postgres + pgvector<br/>documents · chunks · vectors · audit")]
-        OBJ[("Object store<br/>raw PDFs, parsed artifacts")]
         LLM["LLM + embeddings + reranker<br/>(provider adapter)"]
     end
 
     SRC["Evidence sources<br/>AHA/ASA · NICE · Cochrane · APTA<br/>local protocols"]
 
-    PT -->|HTTPS / SSE| WEB --> API
+    PT -->|HTTPS / SSE| WEB
+    WEB -->|login / refresh| AUTH
+    WEB -->|Bearer JWT| API
     CUR -->|review & publish| WEB
     OPS -->|health, logs| API
-    API <--> DB
+    API -->|user-scoped client| DB
+    API -->|service role| DB
+    API -->|signed URLs| OBJ
     API --> LLM
-    API --> OBJ
     WORKER -->|parse, chunk, tag, embed| DB
     WORKER --> OBJ
     SRC --> WORKER
+    RLS -.-> DB
 ```
 
 **Trust boundaries**
 
-- Browser ↔ API: TLS, session/JWT, RBAC.
+- Browser ↔ Supabase Auth: TLS; short-lived access tokens, refresh tokens, MFA
+  where configured.
+- Browser ↔ RAG API: TLS; `Authorization: Bearer <supabase-jwt>` verified against
+  the project JWKS; RBAC claims checked server-side; CORS allowlist.
+- RAG API ↔ Supabase Postgres/Storage: **user-scoped client** for
+  clinician-facing reads (RLS enforced) and **service role** only for ingestion,
+  publishing, eval, and admin. The service-role key never reaches the browser.
+- Supabase Storage: private buckets; no public URLs; short-TTL signed URLs issued
+  after an authorization check.
 - API ↔ LLM provider: BAA required if PHI *could* be present. Design goal is
   that it never is; prompts carry guideline text + de-identified patient
   attributes only.
@@ -426,9 +451,13 @@ eval_runs(id, dataset_id, config jsonb, metrics jsonb, passed_gates bool, create
 
 Notes:
 
-- `chunks.tsv` backs BM25 via Postgres full-text search; the same `tags` filter
-  set applies to both lexical and dense queries so fusion is apples-to-apples.
+- Schema is SQL-first and owned by Supabase CLI migrations (`supabase db push`).
+  Alembic is not used. Tables, `pgvector`, RLS policies, and the `hybrid_search`
+  RPC live in `supabase/migrations/`.
 - `chunks.chunk_hash` gives idempotent re-ingest and near-duplicate detection.
+- `chunks.tsv` backs BM25-style ranking via Postgres full-text search; the same
+  `tags` filter set applies to both lexical and dense queries so fusion is
+  apples-to-apples.
 - `audit_events` stores **no** patient identifiers and no raw patient context —
   only band-level tags — so the audit trail is safe to retain.
 - `eval_cases.required_facts` / `forbidden_facts` enable deterministic scoring of
@@ -500,18 +529,23 @@ keep every vendor-critical component replaceable.
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Backend | Python 3.12, FastAPI, Pydantic v2 | Typed contracts (answer schema is a Pydantic model), async SSE, fast iteration |
+| Backend | Python 3.12, FastAPI, Pydantic v2 | RAG engine only — retrieval, generation, verification, ingestion |
 | ORM/migrations | SQLAlchemy 2.x + Alembic | Standard; works SQLite → Postgres |
-| Metadata + vectors | Postgres 16 + pgvector (dev: SQLite + JSON/Numpy) | One store for relational + vectors + FTS; avoids a second system in v1 |
-| Lexical | Postgres `tsvector`/GIN with a clinical stopword + acronym dictionary | Keeps acronyms and numeric tokens intact |
-| Embeddings | Adapter: `text-embedding-3-large` (hosted, 1024-dim reduced) or `BAAI/bge-m3` / `bge-base-en-v1.5` (local) | On-prem path without code changes |
+| Metadata + vectors | Supabase Postgres 16 + pgvector | Managed Postgres with vectors, FTS, RLS; one store for relational + vectors + search |
+| Auth | Supabase Auth (GoTrue) | JWT, MFA, optional SSO; profiles table extends auth.users |
+| Object storage | Supabase Storage | Private buckets, short-lived signed URLs, service-role uploads |
+| Lexical | Postgres `tsvector`/GIN with a clinical stopword + acronym dictionary | Kept inside Supabase Postgres; no separate search service |
+| Backend language | Python 3.12, FastAPI, Pydantic v2 | RAG engine only — retrieval, generation, verification, ingestion |
+| ORM | Supabase client (`supabase-py`) + raw SQL via `asyncpg`/`psycopg` | SQLAlchemy/Alembic removed; schema is SQL-first via Supabase CLI migrations |
+| Edge Functions | Supabase Edge Functions | Platform hooks only (token claims, webhooks); no RAG logic |
+| Embeddings | Adapter: `text-embedding-3-large` (hosted) or `BAAI/bge-m3` / `bge-base-en-v1.5` (local) | On-prem path without code changes |
 | Reranker | `bge-reranker-v2-m3` (local) or Cohere Rerank | Cross-encoder materially improves top-8 precision |
 | LLM | Adapter: OpenAI/Azure OpenAI (BAA), Anthropic, Ollama/vLLM local | Clinic-hosted deployments are a hard requirement for some sites |
 | PDF parsing | PyMuPDF text layer + `docling` structure extraction, OCRmyPDF/Tesseract fallback | Guideline PDFs are the dominant source; tables and section hierarchy must survive |
 | Frontend | React 18 + Vite + TypeScript, Tailwind, TanStack Query, zod | Small surface, typed API, good a11y primitives |
 | Eval | pytest + custom metrics + Ragas (groundedness/context precision) + LLM judge | Deterministic gates plus semantic checks |
-| Observability | OpenTelemetry traces → Prometheus/Grafana; JSONL trace store for offline inspection | Debug retrieval per query without shipping PHI |
-| Packaging | Docker + docker-compose (api, web, postgres, ollama optional) | Single-command clinic deployment |
+| Observability | OpenTelemetry traces → Prometheus/Grafana; JSONL trace store | Plus Supabase built-in metrics and logs |
+| Packaging | Docker + docker-compose (api, web, Supabase local stack, ollama optional) | Single-command clinic deployment |
 | CI | GitHub Actions: lint (ruff, mypy, eslint), unit, eval-smoke on a small frozen set | Gate every prompt/corpus change |
 
 ### 7.1 Provider adapter contract
@@ -556,6 +590,19 @@ stroke-pt-rag/
 │   ├── roadmap.md
 │   ├── open-questions.md
 │   └── adr/
+├── supabase/                      # Supabase CLI project
+│   ├── config.toml
+│   ├── migrations/
+│   │   ├── 0001_initial_schema.sql
+│   │   ├── 0002_rls_policies.sql
+│   │   └── ...
+│   └── functions/
+│       ├── access-token-hook/
+│       │   └── index.ts
+│       ├── ingestion-webhook/
+│       │   └── index.ts
+│       └── publish-webhook/
+│           └── index.ts
 ├── apps/
 │   ├── api/
 │   │   ├── app/
@@ -567,7 +614,8 @@ stroke-pt-rag/
 │   │   │   ├── providers/{embeddings,llm,rerank}/            # openai, azure, ollama, local
 │   │   │   ├── ingestion/{loaders,parsers,normalize,chunker,
 │   │   │   │             recommendation_extractor,tagger,embedder,publisher}.py
-│   │   │   ├── db/{models,migrations,repositories}/
+│   │   │   ├── supabase/{client, auth, rls}.py
+│   │   │   ├── db/{models,repositories}/
 │   │   │   ├── eval/{datasets,metrics,judge,runners,gates}.py
 │   │   │   └── schemas/                                      # pydantic contracts
 │   │   ├── prompts/
@@ -580,9 +628,8 @@ stroke-pt-rag/
 │   ├── manifests/sources.yaml     # registry source-of-truth (license, scope, urls)
 │   ├── local_protocols/           # site documents (gitignored except templates)
 │   └── outcome_measures/          # reference cards (YAML, reviewed)
-├── data/                          # sqlite/pgvector dev data (gitignored)
-├── infra/{docker-compose.yml, postgres/init.sql, deploy/}
 ├── scripts/{ingest.py, publish.py, eval.py, seed_dev.py}
+├── infra/docker-compose.yml       # local Supabase stack + RAG engine + web
 └── .github/workflows/ci.yml
 ```
 
@@ -596,9 +643,14 @@ what makes local/cloud swaps and test doubles trivial.
 
 | Topology | Use | Stack | PHI position |
 | --- | --- | --- | --- |
-| **A. Local dev** | Contributors, eval iteration | SQLite + JSON vectors + local embeddings (or hosted key), no Docker required | No real patient data allowed |
-| **B. Clinic-hosted** | Sites that forbid external egress | docker-compose: api + web + Postgres/pgvector + Ollama (generation) + local reranker | No PHI leaves the network; no external LLM in path |
-| **C. Managed cloud** | Multi-site pilot | Kubernetes/ECS: api (2+ replicas), managed Postgres with pgvector, object store, hosted LLM under BAA | PHI never sent by design; BAA still required as a control |
+| **A. Local dev** | Contributors, eval iteration | Supabase CLI (Docker) + Python RAG engine + local embeddings | No real patient data allowed |
+| **B. Clinic-hosted** | Sites that forbid external egress | Self-hosted Supabase (Docker) + Python RAG engine + Ollama (generation) + local reranker | No PHI leaves the network; no external LLM in path |
+| **C. Managed cloud** | Multi-site pilot | Hosted Supabase project + Python RAG engine (container) + hosted LLM under BAA | PHI never sent by design; BAA still required as a control |
+
+Topology B is heavier than the pre-Supabase docker-compose option because
+self-hosted Supabase includes Kong, GoTrue, PostgREST, Storage, Realtime,
+Studio, and imgproxy. A Phase 1 spike must validate self-hosted Supabase before
+promising no-egress clinic deployment.
 
 **Environment config** is a single typed settings object (Pydantic Settings):
 provider names, model IDs, thresholds, retention days, site emergency contact,
@@ -609,13 +661,18 @@ reference corpus.
 
 ### 9.1 Operational runbook (minimum)
 
-- **Re-index:** `scripts/ingest.py --source <id>` → curator review → `publish.py`
-  → smoke eval → activate corpus version (rollback = re-activate previous label).
+- **Local dev:** `supabase start` → `scripts/seed_dev.py` → run Python RAG engine
+  against `localhost:54321`.
+- **Migrate:** `supabase migration new <name>` → write SQL → `supabase db push`.
+- **Re-index:** `scripts/ingest.py --source <id>` → curator review →
+  `scripts/publish.py` → smoke eval → activate corpus version (rollback =
+  re-activate previous label).
 - **Provider outage:** flip `retrieval_only`; UI shows sources with a banner.
 - **Suspected unsafe answer:** collect `trace_id`, disable generation, clinical
   review, add eval case, fix, gate, publish.
-- **Guideline update:** new document version + supersedes link; regression eval
-  compares answers before/after; deliberate review of changed recommendations.
+- **Guideline update:** new `document_version` + `supersedes` link; regression
+  eval compares answers before/after; deliberate review of changed
+  recommendations.
 
 ---
 

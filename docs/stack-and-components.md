@@ -234,15 +234,16 @@ fork.
 | Settings | Typed environment config, feature flags, thresholds | **pydantic-settings** | ◐ |
 | ASGI server | Run the app | **Uvicorn** | ◐ |
 | SSE responses | Stream `meta`, `retrieval`, `token`, `answer`, `done`, `error` | **sse-starlette** | ◐ |
-| ORM | Models, repositories, transactions | **SQLAlchemy 2.x** | ✅ |
-| Migrations | Schema evolution, corpus version tables | **Alembic** | ✅ |
+| ORM | Models, repositories, transactions | Supabase client (`supabase-py`) + raw SQL; SQLAlchemy removed | ◐ |
+| Migrations | Schema evolution, corpus version tables | Supabase CLI (`supabase migration new`, `supabase db push`); Alembic removed | ◐ |
 | Postgres driver | Async DB access | **psycopg 3** or **asyncpg** | ◐ |
 | Vector types | `Vector(1024)` column support | **pgvector** Python adapter | ◐ |
 | HTTP client | Provider calls, web fetches | **httpx** | ◐ |
-| Auth / RBAC | `viewer < clinician < curator < admin`; local accounts first | **not chosen** — candidates: PyJWT + pwdlib/Argon2 | ○ |
+| Auth / RBAC | `viewer < clinician < curator < admin`; local accounts first | Supabase Auth (GoTrue) + `profiles` table | ✅ |
+| Object storage | Raw PDFs, parsed artifacts | Supabase Storage (private buckets, signed URLs) | ✅ |
 | PHI redaction | Strip identifier-shaped text before logging/provider calls | **not chosen** — candidate: Presidio | ○ |
 | Tracing | One trace per query, retrieval spans, model calls | **OpenTelemetry SDK + FastAPI instrumentation** | ✅ |
-| Metrics | Latency, abstention rate, provider errors | **prometheus-client** | ◐ |
+| Metrics | Latency, abstention rate, provider errors | **prometheus-client** + Supabase built-in metrics | ◐ |
 | Logging | Structured JSON logs with redaction filter | **stdlib logging** or **structlog** | ○ |
 | CLI | `ingest.py`, `publish.py`, `eval.py` | **Typer** or stdlib `argparse` | ○ |
 
@@ -284,10 +285,10 @@ fork.
 
 | Component | Job | Package / tool | Status |
 |---|---|---|---|
-| Primary database | Relational + FTS + vectors in one place | **Postgres 16** | ✅ |
+| Primary database | Relational + FTS + vectors in one place | Supabase Postgres 16 + pgvector (managed) | ✅ |
 | Vector index | ANN search | **pgvector** (HNSW/IVFFlat; exact scan is fine at 30k chunks) | ✅ |
-| Development database | No-Docker local dev and tests | **SQLite** + **numpy** cosine | ✅ |
-| Object store | Raw PDFs, parsed artifacts | **not chosen** — local FS for dev; S3/MinIO for deployment | ○ |
+| Development database | No-Docker local dev and tests | Supabase CLI local stack (Docker) | ◐ |
+| Object store | Raw PDFs, parsed artifacts | Supabase Storage (private buckets, signed URLs) | ✅ |
 | Cache | Embedding cache, answer cache, eval result cache | **not chosen** — in-process (`cachetools`), Postgres, or Redis | ○ |
 | Packaging | Single-command local/clinic deploy | **Docker** + **docker-compose** | ✅ |
 | Local model runtime | Clinic-hosted generation | **Ollama** or **vLLM** | ✅ |
@@ -365,6 +366,14 @@ needs a decision before coding:
    with typed boundaries. That is good for auditability and latency, and it
    means you own the orchestration code.
 
+9. **Supabase RLS is defense-in-depth, not a substitute for app-level auth.**
+   A leaked service-role key bypasses all policies. The service-role key must
+   never reach the browser, must be rotated on a schedule, and RLS policies
+   need `pgTAP` tests in CI. Self-hosted Supabase (clinic-hosted topology) is
+   a heavy stack (Kong, GoTrue, PostgREST, Storage, Realtime, Studio,
+   imgproxy) — validate it in a Phase 1 spike before promising no-egress
+   deployment.
+
 ---
 
 ## 5. What is genuinely undecided
@@ -372,14 +381,15 @@ needs a decision before coding:
 The docs leave these dependency choices open, and they block a real
 `pyproject.toml` / `package.json`:
 
-- **Auth:** local accounts + RBAC is the default, but no library (JWT vs
-  session cookie, Argon2 vs bcrypt) is chosen.
+- **Auth:** decided — Supabase Auth (GoTrue) + `profiles` table; SSO adapter
+  (Entra ID / Okta) is the open question Q2.
 - **PHI redaction:** required by the safety case, but no library is named.
   Presidio is the obvious candidate; regex-first is cheaper.
+- **Object store:** decided — Supabase Storage (private buckets, signed URLs).
 - **HTML ingestion:** NICE and CSBPR are HTML sources; only PDF parsing is
   specified.
-- **Object store and cache:** both are described functionally, neither has a
-  technology.
+- **Cache:** embedding cache, answer cache, eval result cache — technology not
+  chosen.
 - **Judge model and NLI vs LLM verifier:** the design allows either; the choice
   affects cost and latency.
 - **Frontend routing, markdown, PDF viewer, and test stack:** all unspecified.
@@ -394,8 +404,8 @@ Not yet committed to the repo; this is the smallest set implied by the design.
 
 **Runtime:**
 
-`fastapi`, `uvicorn[standard]`, `pydantic`, `pydantic-settings`, `sqlalchemy`,
-`alembic`, `psycopg[binary]`, `pgvector`, `httpx`, `PyYAML`, `numpy`,
+`fastapi`, `uvicorn[standard]`, `pydantic`, `pydantic-settings`,
+`supabase-py`, `psycopg[binary]`, `pgvector`, `httpx`, `PyYAML`, `numpy`,
 `PyMuPDF`, `sse-starlette`, `python-multipart`, `opentelemetry-api`,
 `opentelemetry-sdk`, `opentelemetry-instrumentation-fastapi`,
 `prometheus-client`

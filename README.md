@@ -7,8 +7,10 @@ outcome-measure references, and every clinical claim is cited. The system
 abstains when the evidence base does not support an answer and escalates
 red-flag scenarios instead of giving therapy advice.
 
-> **Status: architecture / design phase (v0.1).** No application code yet.
-> This package is the design that implementation will be built against.
+> **Status: architecture / design phase (v0.2).** Backend platform is Supabase
+> (Postgres + pgvector, Auth, Storage, RLS); the RAG pipeline is a Python
+> FastAPI engine. No application code yet — this package is the design that
+> implementation will be built against.
 
 ## Read in this order
 
@@ -22,6 +24,7 @@ red-flag scenarios instead of giving therapy advice.
 | [`docs/open-questions.md`](docs/open-questions.md) | Decisions still needed from the clinical/product owner |
 | [`docs/adr/`](docs/adr/) | Point decisions with alternatives and consequences |
 | [`docs/stack-and-components.md`](docs/stack-and-components.md) | Optional walkthrough of the whole design plus the intended package for each component |
+| [`docs/supabase-platform.md`](docs/supabase-platform.md) | Supabase platform specifics: schema, Auth, RLS, Storage, Edge Functions, hybrid-search SQL |
 
 ## One-paragraph summary of the design
 
