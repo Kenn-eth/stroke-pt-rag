@@ -27,12 +27,14 @@ and which packages each component is intended to use.
 ## 1. What the project is
 
 A **clinical reference assistant for physical therapists treating stroke
-patients**. A PT asks a focused question — "what dose of task-specific gait
-training is supported in early subacute stroke?", "what's the MCID for the Berg
-Balance Scale?", "does our protocol allow standing on day 3 post-tPA?" — and the
-system retrieves the relevant passages from a curated, licensed, versioned
-corpus, then produces a structured answer where **every clinical claim carries a
-citation**.
+patients**. The PT opens a **patient case** (complaints, history, vitals,
+assessments), the system computes the recovery phase and risk flags, and then
+the PT asks **focused questions about that open case** — "what dose of
+task-specific gait training is supported in early subacute stroke?", "what's
+the MCID for the Berg Balance Scale?", "does our protocol allow standing on
+day 3 post-tPA?". The system retrieves the relevant passages from a curated,
+licensed, versioned corpus, then produces a structured answer where **every
+clinical claim carries a citation**.
 
 It is deliberately **not**:
 

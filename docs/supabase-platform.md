@@ -47,6 +47,25 @@ create table sites (
   created_at timestamptz default now()
 );
 
+-- Cases (open patient case: complaints, history, vitals, assessments)
+create table cases (
+  id uuid primary key default gen_random_uuid(),
+  patient_id uuid not null references patients(id) on delete cascade,
+  created_by uuid references profiles(id),
+  status text not null default 'open' check (status in ('open','closed','archived')),
+  phase text check (phase in ('acute','early_subacute','late_subacute','chronic')),
+  risk_flags jsonb default '[]',   -- computed by deterministic engine
+  complaints text,
+  history jsonb default '{}',
+  vitals jsonb default '{}',
+  home_environment jsonb default '{}',
+  caregiver_availability text check (caregiver_availability in ('none','part_time','full_time','unknown')),
+  opened_at timestamptz default now(),
+  closed_at timestamptz
+);
+
+create index cases_patient_idx on cases (patient_id, status);
+
 -- User profiles (extends auth.users)
 create table profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -241,6 +260,7 @@ client (using the caller's JWT) can only read what their role/site allows.
 ```sql
 alter table profiles enable row level security;
 alter table sites enable row level security;
+alter table cases enable row level security;
 alter table source_documents enable row level security;
 alter table document_versions enable row level security;
 alter table sections enable row level security;
@@ -265,6 +285,14 @@ create policy sites_own on sites for select
   using (id = coalesce((select site_id from profiles where id = auth.uid()), '00000000-0000-0000-0000-000000000000'));
 create policy sites_admin on sites for all
   using (exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'admin'));
+
+-- Cases: read/write within own site (via patient)
+create policy cases_site on cases for all
+  using (exists (
+    select 1 from patients p
+    where p.id = cases.patient_id
+    and p.site_id = coalesce((select site_id from profiles where id = auth.uid()), '00000000-0000-0000-0000-000000000000')
+  ));
 
 -- Chunks: read only from active corpus version, filtered by site-relevant tags
 create policy chunks_read on chunks for select
@@ -478,6 +506,7 @@ supabase_service = create_client(
 
 | Responsibility | Location | Supabase dependency |
 |---|---|---|
+| Case management (open/intake) | RAG engine | `cases` table via user-scoped client, RLS |
 | Auth verification | RAG engine middleware | JWKS verification, JWT claims |
 | Chat/retrieval API | RAG engine | `hybrid_search` RPC via user-scoped client |
 | Generation + verification | RAG engine | None (LLM provider adapter) |

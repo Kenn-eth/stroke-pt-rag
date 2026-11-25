@@ -28,11 +28,12 @@ red-flag scenarios instead of giving therapy advice.
 
 ## One-paragraph summary of the design
 
-A PT asks a question plus an optional **de-identified, structured patient
-context** (phase, side, impairment profile — never identifiers). The API runs
-query understanding (intent, acronym expansion, clinical entity extraction),
-then **hybrid retrieval** (BM25 + dense embeddings over section-aware chunks,
-metadata filters, reciprocal-rank fusion), a **cross-encoder rerank**, and
+A PT opens a **patient case** (complaints, history, vitals, assessments), the
+system computes the recovery phase and risk flags, and then the PT asks
+**focused questions about that open case**. The API runs query understanding
+(intent, acronym expansion, clinical entity extraction), then **hybrid
+retrieval** (BM25 + dense embeddings over section-aware chunks, metadata
+filters, reciprocal-rank fusion), a **cross-encoder rerank**, and
 **parent-document expansion**. The generator must answer through a strict
 schema: recommendations with evidence grades, claim-level citations, confidence,
 and explicit `insufficient_evidence` or `conflict` states. A post-generation

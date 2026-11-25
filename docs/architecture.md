@@ -14,18 +14,22 @@ argue about trade-offs concretely.
 ## 0. TL;DR
 
 A clinician-facing **evidence retrieval and synthesis assistant** for stroke
-rehabilitation. The PT asks a focused question ("what dose of task-specific gait
-training is supported in early subacute stroke?", "MCID for the Berg Balance
-Scale in chronic stroke?", "does our protocol allow standing after a
-hemorrhagic stroke on day 3?"). The system:
+rehabilitation. The PT opens a **patient case** (complaints, history, vitals,
+assessments, home environment), the system computes the recovery phase and risk
+flags, and then the PT asks **focused questions about that open case**
+("what dose of task-specific gait training is supported in early subacute
+stroke?", "MCID for the Berg Balance Scale in chronic stroke?", "does our
+protocol allow standing after a hemorrhagic stroke on day 3?"). The system:
 
-1. understands the question (intent, population, intervention, outcome, phase),
-2. retrieves from a curated guideline/CPG/SR corpus using **hybrid lexical +
+1. manages the case (intake, assessments, computed phase and risk flags),
+2. understands the question in the context of the open case (intent, population,
+   intervention, outcome, phase),
+3. retrieves from a curated guideline/CPG/SR corpus using **hybrid lexical +
    dense search** with metadata filters,
-3. reranks and expands to parent sections,
-4. generates a **schema-constrained answer** with evidence grades and
+4. reranks and expands to parent sections,
+5. generates a **schema-constrained answer** with evidence grades and
    claim-level citations,
-5. **verifies grounding** span-by-span and **abstains/escalates** when the
+6. **verifies grounding** span-by-span and **abstains/escalates** when the
    corpus does not support a safe answer.
 
 It is deliberately *not* a chatbot with a PDF stuffed into a prompt, and it is
@@ -107,13 +111,14 @@ flowchart LR
 
     subgraph SB["Supabase platform"]
         AUTH["Auth<br/>JWT · MFA · SSO"]
-        DB[("Postgres + pgvector<br/>corpus · audit · eval")]
+        DB[("Postgres + pgvector<br/>cases · corpus · audit · eval")]
         OBJ[("Storage<br/>raw PDFs · parsed artifacts")]
         RLS["RLS policies<br/>site + role isolation"]
     end
 
     subgraph SYS["Stroke PT RAG platform"]
         WEB["Web UI<br/>(React + TS)"]
+        CASE["Case management<br/>(open case, intake, assessments)"]
         API["RAG engine<br/>(FastAPI, Python)"]
         WORKER["Ingestion worker<br/>(batch / CLI)"]
         LLM["LLM + embeddings + reranker<br/>(provider adapter)"]
@@ -123,7 +128,9 @@ flowchart LR
 
     PT -->|HTTPS / SSE| WEB
     WEB -->|login / refresh| AUTH
-    WEB -->|Bearer JWT| API
+    WEB --> CASE
+    WEB -->|case-scoped questions| API
+    CASE -->|case state| API
     CUR -->|review & publish| WEB
     OPS -->|health, logs| API
     API -->|user-scoped client| DB
@@ -346,17 +353,28 @@ Rules enforced server-side:
 
 ## 4. Query lifecycle (end to end)
 
+### 4.0 Case management (before questions)
+
+The PT opens a patient case first — complaints, history, vitals, assessments,
+home environment, caregiver availability. The system computes the recovery
+phase and risk flags from the case data. All subsequent questions are scoped to
+that open case.
+
 ```mermaid
 sequenceDiagram
     participant U as PT (UI)
+    participant C as Case service
     participant A as API
     participant G as Guardrails
     participant R as Retrieval
     participant L as LLM
     participant V as Grounding verifier
 
-    U->>A: POST /v1/chat (question, patient_context, stream=true)
-    A->>G: red-flag + scope check
+    U->>C: POST /v1/cases (complaints, history, vitals, assessments)
+    C-->>U: case_id + computed phase + risk flags
+
+    U->>A: POST /v1/chat (case_id, question, stream=true)
+    A->>G: red-flag + scope check (case-aware)
     alt red flag / out of scope
         G-->>A: escalate / refuse (no therapy advice)
         A-->>U: SSE escalation payload + local protocol link
@@ -366,7 +384,7 @@ sequenceDiagram
         alt max rerank < threshold
             A-->>U: insufficient_evidence + nearest sources (no answer)
         else
-            A->>L: generate (schema-constrained, cited)
+            A->>L: generate (schema-constrained, cited, case context)
             L-->>A: candidate answer JSON
             A->>V: verify claims ↔ cited spans, numeric guard
             V-->>A: supported/unsupported per claim
@@ -423,6 +441,20 @@ not need Docker to run tests.
 ```
 users(id, email, role, site_id, created_at)
 sites(id, name, emergency_contact, protocol_doc_ids)
+cases(id, patient_id, created_by, status[open|closed|archived], phase,
+      risk_flags jsonb, complaints text, history jsonb, vitals jsonb,
+      home_environment jsonb, caregiver_availability text, opened_at,
+      closed_at)
+patients(id, site_id, created_by, date_of_birth, sex,
+         caregiver_availability, home_environment jsonb, consent_flags jsonb,
+         created_at, updated_at)
+stroke_events(id, patient_id, stroke_type, side, territory, onset_date,
+              nihss_baseline, created_at)
+comorbidities(id, patient_id, condition, notes, created_at)
+medications(id, patient_id, name, dose, frequency, start_date, end_date,
+            created_at)
+assessments(id, patient_id, measure_type, value, subscores jsonb, assessed_at,
+            assessor_id, created_at)
 source_documents(id, org, title, doc_type, year, doi_url, license,
                  permitted_use, checksum, status, supersedes_id, created_at)
 document_versions(id, source_document_id, version_label, file_ref, page_count,
@@ -475,7 +507,9 @@ All endpoints under `/v1`, JSON, authenticated, versioned. Streaming via SSE for
 
 | Method & path | Purpose | Notes |
 | --- | --- | --- |
-| `POST /chat` | Ask a question | Body: `{question, patient_context?, stream?, mode?}`; SSE events: `meta`, `retrieval`, `token`, `answer`, `done`, `error` |
+| `POST /cases` | Open a patient case | Body: complaints, history, vitals, assessments; returns case_id + computed phase + risk flags |
+| `GET /cases/{id}` | Get case state | Phase, risk flags, latest assessments |
+| `POST /chat` | Ask a question about an open case | Body: `{case_id, question, stream?, mode?}`; SSE events: `meta`, `retrieval`, `token`, `answer`, `done`, `error` |
 | `POST /retrieve` | Retrieval only (eval + "show sources") | Returns ranked passages, scores, metadata, filter echo |
 | `GET /corpus/sources` | Browse registry | Paginated, filter by org/year/topic/status |
 | `GET /corpus/sources/{id}` | Source detail + sections + version history | Includes license & permitted use |
