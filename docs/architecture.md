@@ -1,4 +1,4 @@
-# Architecture — Stroke PT Clinical Support RAG
+# Architecture — Stroke Rehabilitation Assistant
 
 **Status:** Draft v0.2 — Supabase backend revision (2026-11-25)
 **Scope of this document:** everything needed to start implementation and to
@@ -13,10 +13,13 @@ argue about trade-offs concretely.
 
 ## 0. TL;DR
 
-A clinician-facing **evidence retrieval and synthesis assistant** for stroke
-rehabilitation. The PT opens a **patient case** (complaints, history, vitals,
-assessments, home environment), the system computes the recovery phase and risk
-flags, and then the PT asks **focused questions about that open case**
+A clinician-facing **Stroke Rehabilitation Assistant** — think of a super
+knowledgeable junior colleague who can read the guidelines, compute recovery
+phase and risk flags, draft plans, and answer focused questions about an open
+patient case, but always refers to a senior PT (the human clinician) for the
+final judgement and input. The PT opens a **patient case** (complaints, history,
+vitals, assessments, home environment), the system computes the recovery phase
+and risk flags, and then the PT asks **focused questions about that open case**
 ("what dose of task-specific gait training is supported in early subacute
 stroke?", "MCID for the Berg Balance Scale in chronic stroke?", "does our
 protocol allow standing after a hemorrhagic stroke on day 3?"). The system:
@@ -27,13 +30,19 @@ protocol allow standing after a hemorrhagic stroke on day 3?"). The system:
 3. retrieves from a curated guideline/CPG/SR corpus using **hybrid lexical +
    dense search** with metadata filters,
 4. reranks and expands to parent sections,
-5. generates a **schema-constrained answer** with evidence grades and
-   claim-level citations,
+5. generates a **schema-constrained draft answer** with evidence grades and
+   claim-level citations — presented for PT review, not issued as an order,
 6. **verifies grounding** span-by-span and **abstains/escalates** when the
    corpus does not support a safe answer.
 
+The assistant is capable and well-read, but it is a junior colleague: it can
+make suggestions, draft interventions, and flag risks, yet every output goes to
+the senior PT for review, edit, and approval before it reaches a patient or
+caregiver.
+
 It is deliberately *not* a chatbot with a PDF stuffed into a prompt, and it is
-deliberately *not* a diagnostic or ordering system.
+deliberately *not* a diagnostic or ordering system. It does not replace the
+senior PT's judgement.
 
 The **backend platform is Supabase**: Postgres 16 + `pgvector` for data and
 vectors, Auth for identity, Storage for source documents, and RLS for site
@@ -49,6 +58,7 @@ ingestion worker. See [ADR-0007](adr/0007-supabase-backend-platform.md).
 | Abstain > hallucinate | Explicit confidence state and refusal path are part of the contract, not an afterthought |
 | Smallest sufficient context | Section-aware chunks + parent expansion instead of whole-document stuffing |
 | De-identified by construction | Patient context is a typed, coarse struct; identifiers are rejected at the API boundary |
+| Junior colleague, senior PT decides | The assistant drafts and suggests; every output is presented for PT review, edit, and approval — it never orders or prescribes |
 | Eval-first | Retrieval and answer gates run in CI before UI polish |
 | Managed platform | Supabase owns Postgres/pgvector, Auth, Storage, and RLS; the team owns the clinical pipeline |
 | Swap-friendly providers | LLM/embedding/reranker behind adapters so on-prem vs cloud is a config choice |
@@ -62,27 +72,30 @@ ingestion worker. See [ADR-0007](adr/0007-supabase-backend-platform.md).
 
 | Persona | Primary need | Success signal |
 | --- | --- | --- |
-| Inpatient rehab PT | Precautions, mobilization progression, early-phase dosing | Finds the recommendation in < 60 s with a citable source |
-| Outpatient neuro PT | Intervention selection, outcome-measure choice/MCID | Trusts and reuses the answer; exports a citation |
-| Home-health PT | Safe HEP progression, red-flag recognition | Correct escalation instead of advice |
+| Inpatient rehab PT (senior PT) | Precautions, mobilization progression, early-phase dosing; review and sign off on assistant drafts | Finds the recommendation in < 60 s with a citable source; approves or edits assistant drafts |
+| Outpatient neuro PT (senior PT) | Intervention selection, outcome-measure choice/MCID | Trusts and reuses the answer; exports a citation after review |
+| Home-health PT (senior PT) | Safe HEP progression, red-flag recognition | Correct escalation instead of advice; reviews assistant draft before use |
 | Clinical lead / curator | Publish corpus versions, resolve conflicts | Review workflow with diff + approval |
-| PT student / resident | Learning with provenance | Can open the exact guideline section |
+| PT student / resident | Learning with provenance | Can open the exact guideline section; sees what the assistant drafted and what the senior PT changed |
 
 ### 1.2 Jobs to be done (v1)
 
-- **J1 Intervention selection & dose** — task-specific practice, CIMT, gait
-  training, body-weight-supported treadmill, FES, robotics, VR, strength,
-  aerobic, dual-task; frequency/intensity/duration where guidelines state it.
+- **J1 Intervention selection & dose** — assistant drafts task-specific practice,
+  CIMT, gait training, body-weight-supported treadmill, FES, robotics, VR,
+  strength, aerobic, dual-task; frequency/intensity/duration where guidelines
+  state it. Senior PT reviews, edits, and approves.
 - **J2 Outcome measures** — which measure, psychometrics, MCID/MDC, cutoffs,
-  administration notes, when *not* to use.
+  administration notes, when *not* to use. Assistant suggests; PT confirms.
 - **J3 Prognosis & expected trajectory** — framed with uncertainty and time
-  windows, never as a promise.
+  windows, never as a promise. Assistant drafts; PT owns the prognosis.
 - **J4 Local protocol & precautions** — institution-specific overlays,
-  contraindications, post-tPA/post-thrombectomy mobilization rules.
+  contraindications, post-tPA/post-thrombectomy mobilization rules. Assistant
+  surfaces; PT confirms against local policy.
 - **J5 Documentation / HEP drafting support** — evidence-linked phrasing the PT
-  edits before use.
+  edits before use. Assistant drafts; PT revises and signs off.
 - **J6 Conflict surfacing** — where AHA/ASA, NICE, Cochrane and local protocol
-  disagree, show both with year and grade.
+  disagree, show both with year and grade. Assistant presents conflicts; PT
+  resolves.
 
 ### 1.3 Explicitly out of scope (v1)
 
@@ -98,6 +111,9 @@ patient-facing use · billing/coding · pediatric stroke · non-English corpora.
 - Abstention correct on ≥ 90% of out-of-corpus items.
 - Median time-to-first-token ≤ 2.5 s; p95 full answer ≤ 10 s.
 - 5–8 PTs rate trust ≥ 4/5 and would use it weekly.
+- **PT review rate ≥ 95%** — at least 95% of assistant drafts are reviewed,
+  edited, or explicitly approved by a senior PT before use (the assistant never
+  acts unilaterally).
 
 ---
 
@@ -116,10 +132,10 @@ flowchart LR
         RLS["RLS policies<br/>site + role isolation"]
     end
 
-    subgraph SYS["Stroke PT RAG platform"]
+    subgraph SYS["Stroke Rehabilitation Assistant platform"]
         WEB["Web UI<br/>(React + TS)"]
         CASE["Case management<br/>(open case, intake, assessments)"]
-        API["RAG engine<br/>(FastAPI, Python)"]
+        API["Assistant engine<br/>(FastAPI, Python)"]
         WORKER["Ingestion worker<br/>(batch / CLI)"]
         LLM["LLM + embeddings + reranker<br/>(provider adapter)"]
     end
@@ -166,13 +182,13 @@ flowchart LR
 
 ```
 ┌──────────────────────────── apps/web (React + Vite + TS) ────────────────────────────┐
-│ Ask view · Answer view (claims + citations + evidence badges) · Source drawer        │
+│ Ask view · Answer view (draft claims + citations + evidence badges) · Source drawer   │
 │ Patient-context builder (structured, de-identified) · Corpus browser · Feedback      │
 │ Curator console (source registry, publish diff, conflict review)                     │
 └───────────────────────────────────────┬──────────────────────────────────────────────┘
                                         │ REST + SSE (JSON, zod-validated)
 ┌───────────────────────────────────────▼──────────────────────────── apps/api (FastAPI) ┐
-│ api/v1: /chat /retrieve /corpus /outcomes /feedback /eval /admin /health              │
+│ api/v1: /cases /chat /retrieve /corpus /outcomes /feedback /eval /admin /health       │
 │                                                                                       │
 │ rag/                                                                                  │
 │  query_understanding → retrieval → fusion → rerank → context_builder →                │
@@ -509,7 +525,7 @@ All endpoints under `/v1`, JSON, authenticated, versioned. Streaming via SSE for
 | --- | --- | --- |
 | `POST /cases` | Open a patient case | Body: complaints, history, vitals, assessments; returns case_id + computed phase + risk flags |
 | `GET /cases/{id}` | Get case state | Phase, risk flags, latest assessments |
-| `POST /chat` | Ask a question about an open case | Body: `{case_id, question, stream?, mode?}`; SSE events: `meta`, `retrieval`, `token`, `answer`, `done`, `error` |
+| `POST /chat` | Ask a question about an open case | Body: `{case_id, question, stream?, mode?}`; returns a **draft answer** for PT review; SSE events: `meta`, `retrieval`, `token`, `answer`, `done`, `error` |
 | `POST /retrieve` | Retrieval only (eval + "show sources") | Returns ranked passages, scores, metadata, filter echo |
 | `GET /corpus/sources` | Browse registry | Paginated, filter by org/year/topic/status |
 | `GET /corpus/sources/{id}` | Source detail + sections + version history | Includes license & permitted use |

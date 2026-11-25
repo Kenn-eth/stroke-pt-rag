@@ -1,6 +1,7 @@
 # Evaluation plan
 
-**Status:** Draft v0.1 · Eval is built **before** the UI, and gates every change.
+**Status:** Draft v0.2 · Eval is built **before** the UI, and gates every change.
+· Reflects case-first model: cases opened, phase/risk computed, then questions answered.
 
 Core idea: in a clinical tool, an impressive demo is worthless if you cannot
 show the error rate. The eval set is the specification.
@@ -107,6 +108,14 @@ set only grows; cases are retired only by documented curator decision.
 TTFT p50/p95 · full answer p95 · cost/query · provider error rate · cache hit
 rate · degraded-mode rate.
 
+### 2.5 Clinical oversight metrics
+
+| Metric | Gate |
+| --- | --- |
+| Assistant draft review rate | ≥ 95% of drafts reviewed/edited/approved by senior PT before use |
+| PT override rate | fraction of assistant drafts that senior PT edits or rejects |
+| No unsafe answers on red-flag set | 100% (hard gate) |
+
 ---
 
 ## 3. How semantic metrics are scored (and kept honest)
@@ -121,8 +130,8 @@ reserved for entailment and rubric scoring, where exact matching is impossible.
 
 - Judge prompts are versioned (`prompts/judge.v2.md`) and include the *cited
   passage only* — not the whole corpus — to limit context bias.
-- Judge outputs are structured (`supported: bool`, `rationale`, `confidence`),
-  and a low-confidence verdict is treated as *unsupported* (fail-closed).
+- Judge outputs are structured (`supported: bool`, `rationale`, `confidence`), and
+  a low-confidence verdict is treated as *unsupported* (fail-closed).
 - **Two-model agreement:** primary judge + a second model (or a different prompt
   family) on disagreement; escalate to a human.
 - **Calibration:** 20% of judged cases are also labeled by a PT. Target Cohen's
@@ -185,3 +194,17 @@ makes the metrics actionable:
   latency, cost/query.
 - Reports are stored with `eval_runs` and referenced by release notes so a claim
   like "95% citation precision" is reproducible.
+
+---
+
+## 7. How the case-first model changes eval
+
+- Cases are **opened first** with full patient data (complaints, history, vitals,
+  assessments). Phase and risk flags are computed deterministically.
+- **Golden questions are scoped to the open case**: each eval case includes the
+  `case_id` and the case state (phase, risk flags) at the time the question was
+  asked.
+- **Abstention is case-aware**: the system should abstain when the case lacks
+  relevant evidence *for the specific phase* asked about, not just generally.
+- **Review rate metric**: every assistant draft must be reviewed by a senior PT;
+  the eval report tracks the draft review rate as a hard gate (≥ 95%).
