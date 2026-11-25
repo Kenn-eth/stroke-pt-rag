@@ -35,3 +35,11 @@ corpus/local_protocols/*
 Thumbs.db
 .idea/
 .vscode/
+
+# Supabase CLI
+supabase/.temp/
+supabase/docker-compose.yml
+supabase/volumes/
+
+# Local Supabase environment
+supabase/.env

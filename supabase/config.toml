@@ -1,0 +1,32 @@
+[api]
+port = 54321
+
+[db]
+port = 54322
+
+[studio]
+port = 54323
+
+[inbucket]
+port = 54324
+
+[auth]
+port = 54325
+hook_migration_mode = true
+jwt_expiry = 3600
+enable_anonymous_signups = false
+
+[storage]
+port = 54326
+
+[realtime]
+port = 54327
+
+[vector]
+port = 54328
+
+[analyze]
+enabled = false
+
+[global]
+http_port = 54329
