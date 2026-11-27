@@ -98,7 +98,7 @@ create table chunks (
   page_from int,
   page_to int,
   chunk_hash text not null,              -- idempotent re-ingest + near-duplicate detection
-  embedding vector(1024),
+  embedding vector(768),
   tsv tsvector generated always as (to_tsvector('english', text)) stored,
   corpus_version text not null,
   tags jsonb not null default '{}',
@@ -355,7 +355,7 @@ create policy eval_runs_access on eval_runs for all
 --------------------------------------------------------------------------------
 create or replace function hybrid_search(
   p_query text,
-  p_query_embedding vector(1024),
+  p_query_embedding vector(768),
   p_filters jsonb default '{}'::jsonb,
   p_limit int default 20
 )
