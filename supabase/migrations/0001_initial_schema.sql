@@ -4,7 +4,7 @@
 -- NO AI tables here (corpus/chunks come in a later migration)
 
 -- Enable extensions
-create extension if not exists pgvector;
+create extension if not exists vector;
 create extension if not exists pgcrypto;
 
 --------------------------------------------------------------------------------

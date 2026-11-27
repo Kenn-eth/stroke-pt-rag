@@ -400,15 +400,15 @@ begin
   ),
   fused as (
     select id,
-           1.0 / (60.0 + row_number() over (order by rank desc)) as rrf_score
+           (1.0 / (60.0 + row_number() over (order by rank desc)))::float8 as rrf_score
     from lexical
     union all
     select id,
-           1.0 / (60.0 + row_number() over (order by sim desc)) as rrf_score
+           (1.0 / (60.0 + row_number() over (order by sim desc)))::float8 as rrf_score
     from dense
   ),
   ranked as (
-    select f.id, sum(f.rrf_score) as score
+    select f.id, sum(f.rrf_score)::float8 as score
     from fused f
     group by f.id
     order by score desc
