@@ -35,112 +35,70 @@
   phases: [acute, early_subacute, late_subacute, chronic]
   supersedes: null
   file: raw/aha-2026-rehab.pdf
-  checksum: TBD
+  checksum: "sha256:44205c557f63297a824b5b3ecb76d5e4f19aee7bfa710e40741f66a403f81465"
   status: draft
-  notes: "~144 pages (e514–e658), 1599 references. Primary recommendation source; COR/LOE extraction required. Published Aug 27 2026."
+  notes: "145 pages, 3.1 MB, 1599 references. Clean text layer, structured COR/LOE recommendations. 7 major sections, ~62 subsections. Published Aug 27 2026."
 
-- id: nice-ng236
-  organization: NICE
-  title: Stroke rehabilitation for adults (NG236)
+- id: aha-2026-exercise-rx
+  organization: AHA/ASA
+  title: "Guidelines in Action: Physical Activity and Exercise Prescription After Stroke"
   doc_type: guideline
-  year: 2023
-  doi_or_url: https://www.nice.org.uk/guidance/ng236
-  license: "NICE — free access under NICE terms; verify reuse"
-  permitted_use: internal_reference
-  tier: T1
-  topics:
-    [gait, ue_motor, adl, spasticity, outcome_measures, discharge_planning]
-  phases: [acute, early_subacute, late_subacute, chronic]
-  supersedes: null
-  file: raw/nice-ng236.pdf
-  checksum: TBD
-  status: draft
-  notes: "GRADE-style recommendations; store certainty + strength."
-
-- id: csbpr-rehab
-  organization: Canadian Stroke Best Practices
-  title: Stroke rehabilitation module
-  doc_type: guideline
-  year: TBD
-  doi_or_url: https://www.strokebestpractices.ca/
-  license: "Verify current terms"
-  permitted_use: internal_reference
-  tier: T1
-  topics: [gait, ue_motor, adl, community_ambulation]
-  phases: [acute, early_subacute, late_subacute, chronic]
-  supersedes: null
-  file: raw/csbpr-rehab.pdf
-  checksum: TBD
-  status: draft
-  notes: "Confirm which module version is current before ingest."
-
-- id: cochrane-cimt
-  organization: Cochrane
-  title: Constraint-induced movement therapy for the upper limb after stroke
-  doc_type: systematic_review
-  year: TBD
-  doi_or_url: TBD
-  license: "Abstract open access; full text subscription — confirm"
-  permitted_use: internal_reference
-  tier: T2
-  topics: [ue_motor]
-  phases: [early_subacute, late_subacute, chronic]
-  supersedes: null
-  file: raw/cochrane-cimt.pdf
-  checksum: TBD
-  status: draft
-  notes: "If only the abstract is available, tag abstract_only and do not over-claim detail."
-
-- id: cochrane-treadmill
-  organization: Cochrane
-  title: Treadmill training and body weight support for walking after stroke
-  doc_type: systematic_review
-  year: TBD
-  doi_or_url: TBD
-  license: "Abstract open access; full text subscription — confirm"
-  permitted_use: internal_reference
-  tier: T2
-  topics: [gait]
-  phases: [early_subacute, late_subacute, chronic]
-  supersedes: null
-  file: raw/cochrane-treadmill.pdf
-  checksum: TBD
-  status: draft
-  notes: "Dose parameters differ by phase — tag carefully."
-
-- id: cochrane-fes-footdrop
-  organization: Cochrane
-  title: Functional electrical stimulation for foot drop after stroke
-  doc_type: systematic_review
-  year: TBD
-  doi_or_url: TBD
-  license: "Abstract open access; full text subscription — confirm"
-  permitted_use: internal_reference
-  tier: T2
-  topics: [gait, community_ambulation]
-  phases: [early_subacute, late_subacute, chronic]
-  supersedes: null
-  file: raw/cochrane-fes-footdrop.pdf
-  checksum: TBD
-  status: draft
-  notes: "Protocol/version check required."
-
-- id: local-mobilization-policy
-  organization: SITE
-  title: Post-stroke mobilization and precaution policy (template)
-  doc_type: local_protocol
   year: 2026
-  doi_or_url: null
-  license: "Institution policy — not for redistribution"
+  doi_or_url: https://doi.org/10.1161/STROKEAHA.126.056216
+  pmid: 42657472
+  pmcid: PMC13592529
+  journal: "Stroke 2026;57(10):e511–e513"
+  authors_short: "Whitaker-Hilbig A."
+  license: "Open access in PMC (PMC13592529). Verify CC license terms."
   permitted_use: internal_reference
-  tier: T4
-  topics: [mobility_transfers, gait, safety]
-  phases: [hyperacute, acute, early_subacute]
+  tier: T1
+  topics: [endurance, gait, balance]
+  phases: [acute, early_subacute, late_subacute, chronic]
   supersedes: null
-  file: local_protocols/mobilization-policy.pdf
-  checksum: TBD
+  file: raw/aha-2026-exercise-rx.pdf
+  checksum: "sha256:2394d8f9f2f76f6e56f69c290a6e87690cce12b2b2a3d26fc823b96d062b5c6f"
   status: draft
-  notes: "TEMPLATE ONLY. Each deployment supplies and owns its own version; gitignored."
+  notes: "6 pages, 48 KB. Short companion to the 2026 rehab guideline — practical exercise prescription guidance. Open access via PMC. MeSH: exercise, fatigue, heart rate, rehabilitation, walking."
+
+- id: aha-2024-primary-prevention
+  organization: AHA/ASA
+  title: "2024 Guideline for the Primary Prevention of Stroke: A Guideline From the American Heart Association/American Stroke Association"
+  doc_type: guideline
+  year: 2024
+  doi_or_url: https://doi.org/10.1161/STR.0000000000000475
+  pmid: 39429201
+  journal: "Stroke 2024;55(12):e344–e424"
+  authors_short: "Bushnell C, Kernan WN, Sharrief AZ, et al."
+  license: "AHA — free to read on ahajournals.org; redistribution terms unverified. No PMCID. Verify reuse/storage terms before ingest."
+  permitted_use: internal_reference
+  tier: T1
+  topics: [endurance, safety]
+  phases: [acute, early_subacute, late_subacute, chronic]
+  supersedes: null
+  file: raw/aha-2024-primary-prevention.pdf
+  checksum: "sha256:a906ed45666c950d9fffec52ea67626b234c1d5e94d82e0fee6cd2394fe778a7"
+  status: draft
+  notes: "81 pages, 2.7 MB, 735 references. Replaces 2014 version. Risk factor management, Life's Essential 8 framework, sex-specific screening. Relevant for precaution/comorbidity questions (J4). Published Dec 2024."
+
+- id: aha-2026-ais
+  organization: AHA/ASA
+  title: "2026 Guideline for the Early Management of Patients With Acute Ischemic Stroke: A Guideline From the American Heart Association/American Stroke Association"
+  doc_type: guideline
+  year: 2026
+  doi_or_url: https://doi.org/10.1161/STR.0000000000000513
+  pmid: 41582814
+  journal: "Stroke 2026;57(8):e316–e436"
+  authors_short: "Prabhakaran S, Gonzalez NR, Zachrison KS, et al."
+  license: "AHA — free to read on ahajournals.org; redistribution terms unverified. No PMCID (not in PMC). Verify reuse/storage terms before ingest."
+  permitted_use: internal_reference
+  tier: T1
+  topics: [mobility_transfers, safety, endurance]
+  phases: [hyperacute, acute]
+  supersedes: null
+  file: raw/aha-2026-ais.pdf
+  checksum: "sha256:594ea54680a40b07640a8adf6daa2857cbe87e9af6f4498bcb4e4d98333fc614"
+  status: draft
+  notes: "119 pages, 7.3 MB, 923 references. Covers prehospital through early in-hospital: thrombolysis, thrombectomy eligibility, BP management, dysphagia, hyperglycemia, mobilization timing. Key for precaution/protocol questions (J4). Published Aug 2026."
 # Not ingested — linked out only (dataset IDs use permitted_use: restricted_no_storage)
 # - id: cochrane-fulltext-subscription
 #   permitted_use: restricted_no_storage

@@ -12,6 +12,7 @@ from .core.auth import verify_supabase_token, extract_user_context
 from .core.config import get_settings
 from .api.v1 import patients as patients_router
 from .api.v1 import assessments as assessments_router
+from .api.v1 import retrieve as retrieve_router
 
 settings = get_settings()
 security = HTTPBearer(auto_error=False)
@@ -63,6 +64,7 @@ app = FastAPI(
 
 app.include_router(patients_router.router)
 app.include_router(assessments_router.router)
+app.include_router(retrieve_router.router)
 
 
 @app.get("/v1/health")
